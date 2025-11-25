@@ -1,0 +1,76 @@
+// Browser-compatible scraper: use in a page or browser console.
+async function scrapeTopScorersByCountry() {
+  const url = "https://en.wikipedia.org/wiki/List_of_top_international_men%27s_football_goalscorers_by_country";
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch page: ${res.status}`);
+  const html = await res.text();
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+
+  const tables = Array.from(doc.querySelectorAll("table.wikitable"));
+  let table = null;
+
+  for (const t of tables) {
+    const headerRow = Array.from(t.querySelectorAll("tr")).find(r => r.querySelectorAll("th").length >= 3);
+    if (!headerRow) continue;
+    const headers = Array.from(headerRow.querySelectorAll("th")).map(th => th.textContent.trim().toLowerCase());
+    if (headers.some(h => h.includes("country")) && headers.some(h => h.includes("player")) && headers.some(h => h.includes("goal"))) {
+      table = t;
+      break;
+    }
+  }
+
+  if (!table) throw new Error("Could not find the expected wikitable on the page.");
+
+  const headerRow = Array.from(table.querySelectorAll("tr")).find(r => r.querySelectorAll("th").length >= 3);
+  const headers = Array.from(headerRow.querySelectorAll("th")).map(th => th.textContent.trim().toLowerCase());
+
+  const idx = {
+    country: headers.findIndex(h => h.includes("country")),
+    player:  headers.findIndex(h => h.includes("player")),
+    goals:   headers.findIndex(h => h.includes("goal")),
+    caps:    headers.findIndex(h => h.includes("cap"))
+  };
+
+  const rows = Array.from(table.querySelectorAll("tr")).filter(r => r.querySelectorAll("td").length > 0);
+  const results = [];
+
+  for (const row of rows) {
+    row.querySelectorAll("sup").forEach(s => s.remove());
+
+    const cells = Array.from(row.querySelectorAll("td")).map(td => td.textContent.replace(/\[\d+\]/g, "").trim());
+    const getByIndex = (pos, fallback) => {
+      if (pos >= 0 && pos < cells.length) return cells[pos].replace(/\u00a0/g, " ").trim();
+      if (fallback >= 0 && fallback < cells.length) return cells[fallback].replace(/\u00a0/g, " ").trim();
+      return "";
+    };
+
+    const country = getByIndex(idx.country, 0);
+    const player  = getByIndex(idx.player, 1);
+    const goalsRaw = getByIndex(idx.goals, 2);
+    const capsRaw  = getByIndex(idx.caps, 3);
+
+    const parseIntOrNull = s => {
+      if (!s) return null;
+      const m = s.match(/-?\d+/);
+      return m ? parseInt(m[0], 10) : null;
+    };
+
+    results.push({
+      country: country || null,
+      player:  player  || null,
+      goals:   parseIntOrNull(goalsRaw),
+      caps:    parseIntOrNull(capsRaw)
+    });
+  }
+
+  return results;
+}
+
+// Export for CommonJS/node-friendly bundlers and attach to window for direct browser use
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { scrapeTopScorersByCountry };
+} else if (typeof window !== 'undefined') {
+  window.scrapeTopScorersByCountry = scrapeTopScorersByCountry;
+}

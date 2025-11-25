@@ -1,0 +1,16 @@
+{
+  "name": "finalfootball-scraper",
+  "version": "0.1.0",
+  "description": "Scrapers for Wikipedia top international men's football goalscorers by country",
+  "main": "scripts/scrapeTopScorersByCountry.node.js",
+  "scripts": {
+    "start": "node scripts/run-node-example.js"
+  },
+  "dependencies": {
+    "axios": "^1.5.0",
+    "jsdom": "^22.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
